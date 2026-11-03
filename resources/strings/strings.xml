@@ -1,0 +1,14 @@
+<strings>
+    <string id="AppName">Tempo</string>
+
+    <string id="AccentColorTitle">Accent color</string>
+
+    <string id="ColorOrange">Orange</string>
+    <string id="ColorRacingRed">Racing Red</string>
+    <string id="ColorAmber">Amber</string>
+    <string id="ColorVolt">Volt</string>
+    <string id="ColorElectricBlue">Electric Blue</string>
+    <string id="ColorCoyoteTan">Coyote Tan</string>
+    <string id="ColorGunmetal">Gunmetal</string>
+    <string id="ColorWhite">White</string>
+</strings>

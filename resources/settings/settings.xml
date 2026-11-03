@@ -1,0 +1,14 @@
+<settings>
+    <setting propertyKey="@Properties.AccentColor" title="@Strings.AccentColorTitle">
+        <settingConfig type="list">
+            <listEntry value="16742912">@Strings.ColorOrange</listEntry>
+            <listEntry value="14747136">@Strings.ColorRacingRed</listEntry>
+            <listEntry value="16757504">@Strings.ColorAmber</listEntry>
+            <listEntry value="13434624">@Strings.ColorVolt</listEntry>
+            <listEntry value="37375">@Strings.ColorElectricBlue</listEntry>
+            <listEntry value="13148517">@Strings.ColorCoyoteTan</listEntry>
+            <listEntry value="8227478">@Strings.ColorGunmetal</listEntry>
+            <listEntry value="16777215">@Strings.ColorWhite</listEntry>
+        </settingConfig>
+    </setting>
+</settings>
