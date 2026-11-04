@@ -6,7 +6,7 @@ A digital face for round AMOLED screens. It shows only a few things, drawn large
 - **Date**, between two thin lines.
 - **Time:** large hours in the accent color and minutes in white. Under it, AM/PM (12-hour only, in the accent color) and the seconds in italic, also between thin lines.
 - **Running VO2 max** and **battery %**, which turns red below 20%.
-- **Background:** a dark radial gradient. The screen can only show a handful of these dark colors, so the gradient is dithered to avoid visible rings.
+- **Background:** a dark radial gradient. The screen can only show a handful of these dark colors, so the gradient is dithered to avoid visible rings. It's slow to draw, so it's drawn once and saved as an image, which keeps waking fast.
 - **No always-on view:** in low power mode the screen stays black.
 
 Fonts: Kosugi for the time, Roboto Condensed for everything else (both built into the watch).

@@ -1,9 +1,9 @@
 # Tempo: notes for picking this up again
 
-Last worked on 2026-10-30. The face is installed on the watch (sideloaded) and
-the code matches `bin/Tempo.prg`.
+Last worked on 2026-11-03. The wake-speed fix and brighter gradient are in the
+code and `bin/Tempo.prg`; check whether they've been sideloaded to the watch.
 
-## Current state (v4)
+## Current state (v5)
 
 What the face shows, top to bottom (positions are constants at the top of
 `source/TempoView.mc`):
@@ -16,7 +16,7 @@ What the face shows, top to bottom (positions are constants at the top of
 | `SECONDS_Y` 102 | `PM 45`: AM/PM in accent (12h only), seconds in white, italic, between thin lines | Roboto Italic 28 / 38 |
 | `BOTTOM_Y` 154 | `VO2 52` and battery % (red below 20%) | Roboto Condensed 44, falls back to 40 if too wide |
 
-- **Background:** a radial gradient, from the accent at 14% brightness in the center to black at the edge (`Theme.drawBackground`). It's dithered because the screen only shows 16-bit color (see below).
+- **Background:** a radial gradient, from the accent at 24% brightness in the center to black at the edge, fading slowly at first so the glow spreads wide (`Theme.glowAt`). It's dithered because the screen only shows 16-bit color (see below).
 - **Low power / always-on:** the screen is left black on purpose. You asked to remove always-on.
 - **Settings:** only **Accent color**: Orange (default), Racing Red, Amber, Volt, Electric Blue, Coyote Tan, Gunmetal, White.
 - **Permissions:** only `UserProfile`, for VO2 max.
@@ -64,10 +64,14 @@ For daily use, a private beta on the Connect IQ Store gives normal settings in t
   - **Weather:** it comes from Settings → Set Weather, with "Weather Data Available" checked.
   - **Units:** after a restart the simulator may switch to statute units (°F).
 - **Fonts on the fr965:** the scalable fonts include KosugiRegular, RobotoCondensedRegular, RobotoCondensedBold, RobotoItalic and BionicBold (the full list is in the device's `simulator.json`). There's no condensed italic.
-- **Drawing cost:** the background is about 227 circles per redraw. That only runs while the face is awake, so it should be fine, but the battery impact hasn't been measured on the watch.
+- **Drawing cost:** drawing the gradient (about 227 circles) took about 588 ms on the watch and was about 91% of the first frame after waking, which made waking feel slow. It's now drawn once into a saved image (`Theme.savedBackground`), and copying that measured about 1 ms. The first frame went from about 644 ms to about 24 ms. The image is about 412 KB in the graphics memory pool. It's redrawn when the accent color changes, when the face reloads, or if the watch discards it, and those redraws still cost the full time. If it can't be created, the face draws the gradient directly. The scalable fonts cost only about 25 ms, so they aren't worth caching. Simulator timings don't reflect the watch: the same gradient took 190 ms there. The battery impact hasn't been measured.
+- **Measuring speed:** only trust numbers from the watch. To measure, make a temporary copy of the project with its own app ID and name (so it sits beside Tempo), add `System.getTimer()` around each part of `onUpdate`, and draw the results on the face. Comparing against a bare test face and a built-in face separates the face's own cost from the watch's. Optimization flags didn't help: `-O 2`, `-O 3` and `-O 3p` produce the same file as the default, and a release build (`-r`) felt no faster on wrist raise, so `make build` is still a debug build.
+- **Saved gradient vs direct:** in the simulator, the saved image differs slightly from drawing directly (18% of pixels, at most 9/255 per channel; cause unknown). It looked fine on the watch.
 
 ## Open items / ideas
 
+- On the watch, confirm the final v5 build: wake speed and the brighter gradient. The speed was tested on a test build with the old gradient. Its rebuild count and normal-frame time were never read, so whether the watch ever discards the image is unknown. If some wrist raises are slow again, look there first.
+- Delete the test faces from the watch if they're still there: `TempoTim.prg`, `TempoRel.prg`, `TempoMin.prg` and `TempoCac.prg` in `GARMIN/APPS/`, plus any matching `.SET` files in `GARMIN/APPS/SETTINGS/`.
 - On the watch, confirm that VO2 max reads correctly (it shows `--` until the watch has a value), that the gradient has no rings, and that the sizes read well at a glance.
 - Optional: private beta on the Connect IQ Store, for phone settings and crash reports.
 - Removed in v4, and recoverable from your memory or by rewriting: sunrise/sunset arc, heart rate graph, race countdown, weekly distance, recovery time, always-on view. Kept out because you only read time, date, weather and battery at a glance.
@@ -88,3 +92,6 @@ For daily use, a private beta on the Connect IQ Store gives normal settings in t
   - Removed always-on.
   - Seconds moved under the time, in italic.
   - Thin side lines around the date and seconds (chosen over rim ticks and a seconds arc).
+- **v5:**
+  - Fixed the slow wake on wrist raise by saving the gradient as an image.
+  - Brighter, wider gradient: option 5 of 6 (24% center, up from 14%).

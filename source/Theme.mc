@@ -23,10 +23,18 @@ module Theme {
     // Dither thresholds (percent) for consecutive circles.
     const DITHER = [6, 56, 31, 81, 18, 68, 43, 93];
     // Brightness of the gradient's center, in percent of the accent color.
-    const ACCENT_GLOW = 14;
+    const ACCENT_GLOW = 24;
 
     var accent as Number = DEFAULT_ACCENT;
     var glowCenter as Number = 0;
+
+    // The gradient takes about 590 ms to draw on the watch, so it's drawn once
+    // into this image and copied to the screen after that. Null until drawn
+    // and after the accent color changes; the watch can also discard it to
+    // free memory.
+    var _background as Graphics.BufferedBitmapReference? = null;
+    // Set when the image couldn't be created: draw directly instead.
+    var _backgroundFailed as Boolean = false;
 
     // Time digits: Kosugi (tall, narrow). Labels: Roboto Condensed.
     var timeFont as Graphics.VectorFont or Graphics.FontDefinition = Graphics.FONT_NUMBER_THAI_HOT;
@@ -49,10 +57,50 @@ module Theme {
         var value = Application.Properties.getValue("AccentColor");
         accent = (value instanceof Number) ? value : DEFAULT_ACCENT;
         glowCenter = scale(accent, ACCENT_GLOW, 100);
+        _background = null;
+        _backgroundFailed = false;
+    }
+
+    // Copies the saved gradient to the screen, or draws it directly if it
+    // can't be saved.
+    function drawBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
+        var saved = savedBackground(dc, cx, cy, radius);
+        if (saved != null) {
+            dc.drawBitmap(0, 0, saved);
+        } else {
+            paintBackground(dc, cx, cy, radius);
+        }
+    }
+
+    // The saved gradient, drawing it first if it isn't available.
+    function savedBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Graphics.BufferedBitmap? {
+        if (_backgroundFailed) {
+            return null;
+        }
+        var reference = _background;
+        if (reference != null) {
+            var existing = reference.get();
+            if (existing != null) {
+                return existing as Graphics.BufferedBitmap;
+            }
+        }
+        try {
+            reference = Graphics.createBufferedBitmap({:width => dc.getWidth(), :height => dc.getHeight()});
+            var bitmap = reference.get() as Graphics.BufferedBitmap?;
+            if (bitmap != null) {
+                paintBackground(bitmap.getDc(), cx, cy, radius);
+                _background = reference;
+                return bitmap;
+            }
+        } catch (e) {
+        }
+        _background = null;
+        _backgroundFailed = true;
+        return null;
     }
 
     // Fills the screen with the radial gradient, outermost circle first.
-    function drawBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
+    function paintBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         // Wider than the spacing so neighboring circles leave no gaps.
@@ -70,14 +118,15 @@ module Theme {
         return glowAt(distance, radius, 50);
     }
 
-    // Gradient color at a distance from the center: glowCenter fading
-    // linearly to black at radius, each channel rounded up or down to a
+    // Gradient color at a distance from the center: glowCenter fading to black
+    // at radius, slowly at first so the glow spreads wide (brightness falls
+    // with the square of the distance), each channel rounded up or down to a
     // displayable level depending on threshold.
     function glowAt(distance as Number, radius as Number, threshold as Number) as Number {
         if (distance >= radius) {
             return Graphics.COLOR_BLACK;
         }
-        var left = radius - distance;
+        var left = radius - distance * distance / radius;
         var r = dither(((glowCenter >> 16) & 0xFF) * left * 100 / radius, 8, threshold);
         var g = dither(((glowCenter >> 8) & 0xFF) * left * 100 / radius, 4, threshold);
         var b = dither((glowCenter & 0xFF) * left * 100 / radius, 8, threshold);
