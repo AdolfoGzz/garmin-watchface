@@ -54,7 +54,16 @@ project, so the real code is never touched.
 1. Run the face in the simulator with the setting you want. The simulator writes `$TMPDIR/com.garmin.connectiq/GARMIN/APPS/SETTINGS/TEMPO.SET`.
 2. Copy that file to `GARMIN/APPS/SETTINGS/` on the watch.
 
-For daily use, a private beta on the Connect IQ Store gives normal settings in the phone app (`make package` builds the `.iq` file). Not set up yet.
+**Switching accent colors while sideloaded:** run it in the simulator with the color you want (File → Edit Persistent Storage → Edit Application.Properties data), then copy `TEMPO.SET` as above. Unconfirmed: whether `ACCENT=… tools/preview.sh` alone writes a usable `TEMPO.SET`. Idea: a `tools/set-accent.sh` that writes it.
+
+**Private beta on the Connect IQ Store (not set up yet, about 20–30 minutes).** It gives a normal settings dropdown in the Connect app and crash reports. This is from memory; check Garmin's current docs.
+1. Sign in at apps.garmin.com/developer with your Garmin account and accept the developer agreement (free).
+2. `make package` builds `bin/Tempo.iq`, signed with `developer_key.der`. Keep the key safe: every update must use the same one.
+3. Upload it as a **beta** app: private to your account, and as far as I know not reviewed. Fill in the name, description, category, icon and a screenshot (Claude can make these from the simulator).
+4. Install it from the Connect IQ Store app on the phone. Settings are in Connect → watch → Watch Faces → Tempo.
+5. Updates: raise the version number, run `make package` and upload again.
+
+Delete the sideloaded `Tempo.prg` afterwards so there aren't two Tempos. A beta can't be made public; going public means a new listing that goes through review.
 
 ## Things learned the hard way
 
@@ -74,7 +83,8 @@ For daily use, a private beta on the Connect IQ Store gives normal settings in t
 - On the watch, confirm v6: no rings, the red, the glow's brightness near the rim (it fades a bit faster than v5's circles), and wake speed with the image resource. If an old `TEMPO.SET` with orange is on the watch, it overrides the new red default.
 - Delete the test faces from the watch if they're still there: `TempoTim.prg`, `TempoRel.prg`, `TempoMin.prg` and `TempoCac.prg` in `GARMIN/APPS/`, plus any matching `.SET` files in `GARMIN/APPS/SETTINGS/`.
 - On the watch, confirm that VO2 max reads correctly (it shows `--` until the watch has a value), that the gradient has no rings, and that the sizes read well at a glance.
-- Optional: private beta on the Connect IQ Store, for phone settings and crash reports.
+- Optional: private beta on the Connect IQ Store (steps above), for phone settings and crash reports.
+- Optional: shrink the `.prg` (about 518 KB, mostly 8 glow images): store a quarter of each image and draw it 4 times mirrored, or ship fewer colors.
 - Removed in v4, and recoverable from your memory or by rewriting: sunrise/sunset arc, heart rate graph, race countdown, weekly distance, recovery time, always-on view. Kept out because you only read time, date, weather and battery at a glance.
 
 ## History (short)
