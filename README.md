@@ -6,13 +6,13 @@ A digital face for round AMOLED screens. It shows only a few things, drawn large
 - **Date**, between two thin lines.
 - **Time:** large hours in the accent color and minutes in white. Under it, AM/PM (12-hour only, in the accent color) and the seconds in italic, also between thin lines.
 - **Running VO2 max** and **battery %**, which turns red below 20%.
-- **Background:** a dark radial gradient. The screen can only show a handful of these dark colors, so the gradient is dithered to avoid visible rings. It's slow to draw, so it's drawn once and saved as an image, which keeps waking fast.
+- **Background:** a dark radial gradient. The screen can only show a handful of these dark colors, so the gradient is a pre-made image per accent (`make glow`), dithered pixel by pixel to avoid visible rings. Drawing it is one image copy, which keeps waking fast.
 - **No always-on view:** in low power mode the screen stays black.
 
 Fonts: Kosugi for the time, Roboto Condensed for everything else (both built into the watch).
 
 ### Settings
-- **Accent color:** orange, racing red, amber, volt, electric blue, coyote tan, gunmetal or white.
+- **Accent color:** racing red (default), orange, amber, volt, electric blue, coyote tan, gunmetal or white.
 
 When the face is sideloaded, Garmin Connect doesn't show its settings. Set them in the simulator
 (File → Edit Persistent Storage) and copy the generated `TEMPO.SET` to `GARMIN/APPS/SETTINGS/`.

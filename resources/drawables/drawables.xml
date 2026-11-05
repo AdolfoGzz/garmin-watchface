@@ -1,3 +1,13 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+    <!-- Background glows, one per accent, made by `make glow` (tools/gradient.swift).
+         Already dithered to the screen's colors, so the compiler must not dither again. -->
+    <bitmap id="GlowOrange" filename="glow_orange.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowRacingRed" filename="glow_racingred.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowAmber" filename="glow_amber.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowVolt" filename="glow_volt.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowElectricBlue" filename="glow_electricblue.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowCoyoteTan" filename="glow_coyotetan.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowGunmetal" filename="glow_gunmetal.png" dithering="none" packingFormat="png" />
+    <bitmap id="GlowWhite" filename="glow_white.png" dithering="none" packingFormat="png" />
 </drawables>

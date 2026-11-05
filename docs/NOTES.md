@@ -1,9 +1,9 @@
 # Tempo: notes for picking this up again
 
-Last worked on 2026-11-03. The wake-speed fix and brighter gradient are in the
-code and `bin/Tempo.prg`; check whether they've been sideloaded to the watch.
+Last worked on 2026-11-05. v6 (red accent, ring-free gradient images) is in the
+code and `bin/Tempo.prg`; check whether it's been sideloaded to the watch.
 
-## Current state (v5)
+## Current state (v6)
 
 What the face shows, top to bottom (positions are constants at the top of
 `source/TempoView.mc`):
@@ -16,15 +16,16 @@ What the face shows, top to bottom (positions are constants at the top of
 | `SECONDS_Y` 102 | `PM 45`: AM/PM in accent (12h only), seconds in white, italic, between thin lines | Roboto Italic 28 / 38 |
 | `BOTTOM_Y` 154 | `VO2 52` and battery % (red below 20%) | Roboto Condensed 44, falls back to 40 if too wide |
 
-- **Background:** a radial gradient, from the accent at 24% brightness in the center to black at the edge, fading slowly at first so the glow spreads wide (`Theme.glowAt`). It's dithered because the screen only shows 16-bit color (see below).
+- **Background:** a radial gradient, from the accent at 24% brightness in the center to black at the edge, fading slowly at first so the glow spreads wide. It's one pre-made image per accent (`resources/drawables/glow_*.png`), made by `make glow` (`tools/gradient.swift`) and already dithered to the screen's 16-bit colors (see below). `Theme.backgroundAt` uses the same formula for the moon crescent.
 - **Low power / always-on:** the screen is left black on purpose. You asked to remove always-on.
-- **Settings:** only **Accent color**: Orange (default), Racing Red, Amber, Volt, Electric Blue, Coyote Tan, Gunmetal, White.
+- **Settings:** only **Accent color**: Racing Red `0xE10600` (default since v6), Orange, Amber, Volt, Electric Blue, Coyote Tan, Gunmetal, White.
 - **Permissions:** only `UserProfile`, for VO2 max.
 
 ## Files
 
 - `source/TempoView.mc`: layout and drawing of every row, the bottom row's fit-to-screen logic (`rowSpace`, `itemWidths`), and the side lines.
-- `source/Theme.mc`: colors, fonts, the dithered gradient, and `hourText` (the 12/24h format).
+- `source/Theme.mc`: colors, fonts, loading/drawing the glow image for the accent (`glowResource`), and `hourText` (the 12/24h format).
+- `tools/gradient.swift`: writes one glow PNG (accent, center %, dither, size). `make glow` writes all 8; re-run it after changing `ACCENT_GLOW` or the accent list.
 - `source/WeatherBadge.mc`: weather conditions mapped to drawn icons, and the temperature.
 - `source/Training.mc`: VO2 max from `UserProfile`, cached for 5 minutes.
 - `tools/`: preview and screenshot scripts (below).
@@ -32,6 +33,7 @@ What the face shows, top to bottom (positions are constants at the top of
 ## Day-to-day commands
 
     make build            # bin/Tempo.prg (must finish with no warnings)
+    make glow             # regenerate resources/drawables/glow_*.png
     make run              # build and open in the simulator
     tools/restart-sim.sh  # (re)start the simulator
     VO2=52 BATTERY=12 H24=true tools/preview.sh name   # faked inputs -> bin/shots/name.png
@@ -57,20 +59,19 @@ For daily use, a private beta on the Connect IQ Store gives normal settings in t
 ## Things learned the hard way
 
 - **Round-edge cropping:** always check the widest strings with `tools/edge.swift`: 12h `10:58 PM`, 24h `20:58` and `20:07`, `100%`. The closest so far is the top of the 7 in 24h `20:07`, at 5.9 px. Text boxes are taller than their digits, so `rowSpace` uses the full font height.
-- **Color depth:** the simulator draws the fr965 screen as RGB565. A dark gradient then gets only 4–7 colors and shows rings. `Theme.drawBackground` draws 1 px circles dithered between the two nearest displayable levels. **Not yet confirmed on the real watch.** If you see rings there, that's where to look.
+- **Color depth:** the fr965 screen is RGB565. A dark gradient then gets only 4–7 colors and shows rings (pure red is worst: about 7 levels). Up to v5, the gradient was 1 px circles, each dithered as a whole; that only dithers outward, so the steps became thin concentric stripes, and the watch still showed rings. Since v6, `tools/gradient.swift` dithers every pixel with an 8×8 Bayer pattern in x and y (chosen over interleaved-gradient noise; 34–93 KB per color), and the bitmaps use `dithering="none"` so the compiler keeps the pixels. A simulator capture follows the dither pattern (77% of pixel steps; the macOS color conversion flattens the smallest ones), so the compiler doesn't re-dither. It can't be pixel-exact through a screen capture.
 - **Simulator quirks:**
   - **App loading:** after about 5 launches in a row it stops loading apps and shows a blue triangle. Fix: `tools/restart-sim.sh`.
   - **Saved settings:** it keeps them between runs, and File → Reset All App Data doesn't reset them. Deleting `TEMPO.SET` does; `preview.sh` does this for you.
   - **Weather:** it comes from Settings → Set Weather, with "Weather Data Available" checked.
   - **Units:** after a restart the simulator may switch to statute units (°F).
 - **Fonts on the fr965:** the scalable fonts include KosugiRegular, RobotoCondensedRegular, RobotoCondensedBold, RobotoItalic and BionicBold (the full list is in the device's `simulator.json`). There's no condensed italic.
-- **Drawing cost:** drawing the gradient (about 227 circles) took about 588 ms on the watch and was about 91% of the first frame after waking, which made waking feel slow. It's now drawn once into a saved image (`Theme.savedBackground`), and copying that measured about 1 ms. The first frame went from about 644 ms to about 24 ms. The image is about 412 KB in the graphics memory pool. It's redrawn when the accent color changes, when the face reloads, or if the watch discards it, and those redraws still cost the full time. If it can't be created, the face draws the gradient directly. The scalable fonts cost only about 25 ms, so they aren't worth caching. Simulator timings don't reflect the watch: the same gradient took 190 ms there. The battery impact hasn't been measured.
+- **Drawing cost:** drawing the gradient (about 227 circles) took about 588 ms on the watch and was about 91% of the first frame after waking, which made waking feel slow. v5 drew it once into a saved image, and copying that measured about 1 ms (first frame from about 644 ms to about 24 ms). v6 replaces the drawing with a bitmap resource loaded once (`WatchUi.loadResource`) and copied each frame; it's reloaded only when the accent changes or the face reloads. Load time on the watch isn't measured yet. The 8 images (PNG-packed) grew the `.prg` from about 117 KB to about 518 KB. If loading fails, the face draws black. The scalable fonts cost only about 25 ms, so they aren't worth caching. Simulator timings don't reflect the watch: the same gradient took 190 ms there. The battery impact hasn't been measured.
 - **Measuring speed:** only trust numbers from the watch. To measure, make a temporary copy of the project with its own app ID and name (so it sits beside Tempo), add `System.getTimer()` around each part of `onUpdate`, and draw the results on the face. Comparing against a bare test face and a built-in face separates the face's own cost from the watch's. Optimization flags didn't help: `-O 2`, `-O 3` and `-O 3p` produce the same file as the default, and a release build (`-r`) felt no faster on wrist raise, so `make build` is still a debug build.
-- **Saved gradient vs direct:** in the simulator, the saved image differs slightly from drawing directly (18% of pixels, at most 9/255 per channel; cause unknown). It looked fine on the watch.
 
 ## Open items / ideas
 
-- On the watch, confirm the final v5 build: wake speed and the brighter gradient. The speed was tested on a test build with the old gradient. Its rebuild count and normal-frame time were never read, so whether the watch ever discards the image is unknown. If some wrist raises are slow again, look there first.
+- On the watch, confirm v6: no rings, the red, the glow's brightness near the rim (it fades a bit faster than v5's circles), and wake speed with the image resource. If an old `TEMPO.SET` with orange is on the watch, it overrides the new red default.
 - Delete the test faces from the watch if they're still there: `TempoTim.prg`, `TempoRel.prg`, `TempoMin.prg` and `TempoCac.prg` in `GARMIN/APPS/`, plus any matching `.SET` files in `GARMIN/APPS/SETTINGS/`.
 - On the watch, confirm that VO2 max reads correctly (it shows `--` until the watch has a value), that the gradient has no rings, and that the sizes read well at a glance.
 - Optional: private beta on the Connect IQ Store, for phone settings and crash reports.
@@ -95,3 +96,6 @@ For daily use, a private beta on the Connect IQ Store gives normal settings in t
 - **v5:**
   - Fixed the slow wake on wrist raise by saving the gradient as an image.
   - Brighter, wider gradient: option 5 of 6 (24% center, up from 14%).
+- **v6:**
+  - Accent default changed to Racing Red (chosen over three other reds).
+  - Gradient made into pre-dithered images per accent (Bayer, chosen over noise) to remove the rings still seen on the watch.

@@ -2,38 +2,35 @@ import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
+import Toybox.WatchUi;
 
 // Colors, fonts and the background shared by every part of the face. Fonts
 // are loaded once; the accent color is re-read whenever settings change.
 module Theme {
 
-    const DEFAULT_ACCENT = 0xFF7A00;
+    const DEFAULT_ACCENT = 0xE10600;
     const LABEL = 0xA0A0A0;
     const DIM = 0x777777;
     const SUN = 0xFFC233;
     const MOON = 0xD8D8E0;
     const BATTERY_LOW = 0xFF3B30;
 
-    // Background: a radial gradient from glowCenter at the middle to black at
-    // the edge. The screen shows 5 bits of red and blue and 6 of green, so a
-    // dark gradient only gets a few distinct colors and would show rings;
-    // instead it's drawn as thin circles, each dithered between the two
-    // nearest colors the screen can show.
-    const RING = 1;
-    // Dither thresholds (percent) for consecutive circles.
-    const DITHER = [6, 56, 31, 81, 18, 68, 43, 93];
-    // Brightness of the gradient's center, in percent of the accent color.
+    // Background: a radial glow from the accent at ACCENT_GLOW percent in the
+    // middle to black at the edge. It's a pre-made image per accent
+    // (resources/drawables/glow_*.png, from `make glow`), already dithered in
+    // x and y to the colors the screen can show (RGB565), so it has no rings
+    // and costs one bitmap copy to draw.
+    // Brightness of the glow's center, in percent of the accent color. Must
+    // match the 24 in the Makefile's glow target.
     const ACCENT_GLOW = 24;
 
     var accent as Number = DEFAULT_ACCENT;
     var glowCenter as Number = 0;
 
-    // The gradient takes about 590 ms to draw on the watch, so it's drawn once
-    // into this image and copied to the screen after that. Null until drawn
-    // and after the accent color changes; the watch can also discard it to
-    // free memory.
-    var _background as Graphics.BufferedBitmapReference? = null;
-    // Set when the image couldn't be created: draw directly instead.
+    // The loaded glow image; null until first drawn and after the accent
+    // color changes.
+    var _background as WatchUi.BitmapResource? = null;
+    // Set when the image couldn't be loaded: draw black instead.
     var _backgroundFailed as Boolean = false;
 
     // Time digits: Kosugi (tall, narrow). Labels: Roboto Condensed.
@@ -61,88 +58,49 @@ module Theme {
         _backgroundFailed = false;
     }
 
-    // Copies the saved gradient to the screen, or draws it directly if it
-    // can't be saved.
-    function drawBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
-        var saved = savedBackground(dc, cx, cy, radius);
-        if (saved != null) {
-            dc.drawBitmap(0, 0, saved);
+    // Draws the glow image for the accent color, loading it on first use.
+    function drawBackground(dc as Dc) as Void {
+        var image = _background;
+        if (image == null && !_backgroundFailed) {
+            try {
+                image = WatchUi.loadResource(glowResource(accent)) as WatchUi.BitmapResource;
+                _background = image;
+            } catch (e) {
+                _backgroundFailed = true;
+            }
+        }
+        if (image != null) {
+            dc.drawBitmap(0, 0, image);
         } else {
-            paintBackground(dc, cx, cy, radius);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
         }
     }
 
-    // The saved gradient, drawing it first if it isn't available.
-    function savedBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Graphics.BufferedBitmap? {
-        if (_backgroundFailed) {
-            return null;
+    // The glow image for an accent; red for a color that isn't in the
+    // settings list (e.g. from an old settings file).
+    function glowResource(color as Number) as ResourceId {
+        switch (color) {
+            case 0xFF7A00: return Rez.Drawables.GlowOrange;
+            case 0xFFB300: return Rez.Drawables.GlowAmber;
+            case 0xCCFF00: return Rez.Drawables.GlowVolt;
+            case 0x0091FF: return Rez.Drawables.GlowElectricBlue;
+            case 0xC8A165: return Rez.Drawables.GlowCoyoteTan;
+            case 0x7D8A96: return Rez.Drawables.GlowGunmetal;
+            case 0xFFFFFF: return Rez.Drawables.GlowWhite;
+            default: return Rez.Drawables.GlowRacingRed;
         }
-        var reference = _background;
-        if (reference != null) {
-            var existing = reference.get();
-            if (existing != null) {
-                return existing as Graphics.BufferedBitmap;
-            }
-        }
-        try {
-            reference = Graphics.createBufferedBitmap({:width => dc.getWidth(), :height => dc.getHeight()});
-            var bitmap = reference.get() as Graphics.BufferedBitmap?;
-            if (bitmap != null) {
-                paintBackground(bitmap.getDc(), cx, cy, radius);
-                _background = reference;
-                return bitmap;
-            }
-        } catch (e) {
-        }
-        _background = null;
-        _backgroundFailed = true;
-        return null;
-    }
-
-    // Fills the screen with the radial gradient, outermost circle first.
-    function paintBackground(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        // Wider than the spacing so neighboring circles leave no gaps.
-        dc.setPenWidth(RING + 1);
-        for (var r = radius; r > 0; r -= RING) {
-            dc.setColor(glowAt(r, radius, DITHER[(r / RING) % DITHER.size()]), Graphics.COLOR_TRANSPARENT);
-            dc.drawCircle(cx, cy, r);
-        }
-        dc.setPenWidth(1);
     }
 
     // Background color at a distance from the center, for drawing over it
-    // (e.g. the moon icon's crescent).
+    // (e.g. the moon icon's crescent). Same falloff as the glow images:
+    // brightness falls with the square of the distance, reaching black at
+    // radius.
     function backgroundAt(distance as Number, radius as Number) as Number {
-        return glowAt(distance, radius, 50);
-    }
-
-    // Gradient color at a distance from the center: glowCenter fading to black
-    // at radius, slowly at first so the glow spreads wide (brightness falls
-    // with the square of the distance), each channel rounded up or down to a
-    // displayable level depending on threshold.
-    function glowAt(distance as Number, radius as Number, threshold as Number) as Number {
         if (distance >= radius) {
             return Graphics.COLOR_BLACK;
         }
-        var left = radius - distance * distance / radius;
-        var r = dither(((glowCenter >> 16) & 0xFF) * left * 100 / radius, 8, threshold);
-        var g = dither(((glowCenter >> 8) & 0xFF) * left * 100 / radius, 4, threshold);
-        var b = dither((glowCenter & 0xFF) * left * 100 / radius, 8, threshold);
-        return (r << 16) | (g << 8) | b;
-    }
-
-    // value is a channel in hundredths (0..25500); returns the level just
-    // below it, or just above when the remainder passes threshold percent.
-    function dither(value as Number, step as Number, threshold as Number) as Number {
-        var levelSize = step * 100;
-        var level = value / levelSize;
-        if ((value % levelSize) * 100 / levelSize > threshold) {
-            level += 1;
-        }
-        var channel = level * step;
-        return channel > 0xFF ? 0xFF : channel;
+        return scale(glowCenter, radius * radius - distance * distance, radius * radius);
     }
 
     // Each RGB channel of color multiplied by num/den.

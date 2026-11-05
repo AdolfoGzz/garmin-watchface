@@ -10,7 +10,7 @@
 #   BATTERY=12       battery percent (default: simulator's value)
 #   VO2=52           VO2 max; -2 means "no value" (default: simulator's value)
 #   NO_WEATHER=true  pretend there's no weather data (default false)
-#   ACCENT=0x0091FF  accent color (default orange)
+#   ACCENT=0x0091FF  accent color (default racing red)
 #   LOWPOWER=1       start in low power mode (should be black)
 #
 # It copies the project to a temp folder, swaps the real inputs for a
@@ -40,7 +40,7 @@ fi
 
 cat > resources/properties.xml <<X
 <properties>
-    <property id="AccentColor" type="number">$(( ${ACCENT:-0xFF7A00} ))</property>
+    <property id="AccentColor" type="number">$(( ${ACCENT:-0xE10600} ))</property>
 </properties>
 X
 

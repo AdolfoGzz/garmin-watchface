@@ -86,7 +86,7 @@ class TempoView extends WatchUi.WatchFace {
         }
 
         var clock = System.getClockTime();
-        Theme.drawBackground(dc, _cx, _cy, _radius);
+        Theme.drawBackground(dc);
         _weather.draw(dc, _cx, _cy + WEATHER_Y, Theme.largeFont, Theme.backgroundAt(-WEATHER_Y, _radius));
         drawDate(dc, _cx, _cy + DATE_Y);
         drawTime(dc, clock, _cx, _cy + TIME_Y);
